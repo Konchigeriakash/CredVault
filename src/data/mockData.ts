@@ -1,0 +1,76 @@
+import type { Application, Certificate } from '../types';
+
+export const INITIAL_APPLICATIONS: Application[] = [
+  {
+    id: '#APP-0001',
+    name: 'Aarav Sharma',
+    phone: '9876543210',
+    gender: 'Male',
+    city: 'Bengaluru',
+    state: 'Karnataka',
+    submissionDate: '2026-12-20',
+    status: 'Pending',
+  },
+  {
+    id: '#APP-0002',
+    name: 'Priya Nair',
+    phone: '9845011223',
+    gender: 'Female',
+    city: 'Kochi',
+    state: 'Kerala',
+    submissionDate: '2026-12-18',
+    status: 'Approved',
+  },
+  {
+    id: '#APP-0003',
+    name: 'Rohan Verma',
+    phone: '9711223344',
+    gender: 'Male',
+    city: 'Jaipur',
+    state: 'Rajasthan',
+    submissionDate: '2026-12-15',
+    status: 'Rejected',
+  },
+  {
+    id: '#APP-0004',
+    name: 'Ananya Deshmukh',
+    phone: '9822334455',
+    gender: 'Female',
+    city: 'Pune',
+    state: 'Maharashtra',
+    submissionDate: '2026-12-22',
+    status: 'Pending',
+  },
+];
+
+export const INITIAL_CERTIFICATES: Certificate[] = [
+  {
+    id: '#CERT-2026-001',
+    applicationId: '#APP-0001',
+    name: 'Aarav Sharma',
+    phone: '9876543210',
+    city: 'Bengaluru',
+    state: 'Karnataka',
+    issuedOn: '2026-12-18',
+    status: 'Valid',
+  },
+  {
+    id: '#CERT-2026-002',
+    name: 'Meera Krishnan',
+    phone: '9123456780',
+    city: 'Chennai',
+    state: 'Tamil Nadu',
+    issuedOn: '2026-11-04',
+    status: 'Revoked',
+  },
+  {
+    id: '#CERT-2026-003',
+    applicationId: '#APP-0002',
+    name: 'Priya Nair',
+    phone: '9845011223',
+    city: 'Kochi',
+    state: 'Kerala',
+    issuedOn: '2026-12-19',
+    status: 'Valid',
+  },
+];
