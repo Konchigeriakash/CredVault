@@ -20,5 +20,8 @@ Thumbs.db
 
 # local files
 ELEVATE-SDE-Task-2.pdf
+ELEVATE-SDE-Task-3.pdf
+credvault_backend_api_db_spec.md
 stitch_credvault_frontend_platform/
+backend/data/*.db*
 *.tsbuildinfo

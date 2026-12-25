@@ -1,0 +1,15 @@
+{
+  "name": "credvault-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Backend API for CredVault certificate issuing and verification platform",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node test.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

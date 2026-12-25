@@ -56,3 +56,13 @@ Submitting a new request adds it to `localStorage` so it shows up on both `/trac
 ## Notes
 
 All read/write logic lives in `src/services/credVaultService.ts`, so hooking up a real API later only requires updating the methods there.
+
+## Backend
+
+The Node.js + SQLite backend API lives in [`backend/`](./backend). See [`backend/README.md`](./backend/README.md) for setup, schema, and endpoints.
+
+```bash
+cd backend
+npm start
+npm test
+```
