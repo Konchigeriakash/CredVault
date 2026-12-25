@@ -1,68 +1,56 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertCircle, IdCard } from 'lucide-react';
+import { AlertCircle, IdCard, Loader2 } from 'lucide-react';
 import { CitizenLayout } from '../components/CitizenLayout';
 import { StatusBadge } from '../components/StatusBadge';
-import { useCredVault } from '../context/CredVaultContext';
-import type { Certificate } from '../types';
-
-const SAMPLE_CERT_IDS = ['#CERT-2026-001', '#CERT-2026-002', '#CERT-0000'] as const;
-
-function normalizeId(raw: string): string {
-  const trimmed = raw.trim().toUpperCase();
-  if (!trimmed) return '';
-  return trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
-}
+import { ApiError, credVaultService } from '../services/credVaultService';
+import type { VerifyCertificateResult } from '../types';
 
 export function VerifyCertificatePage() {
-  const { certificates } = useCredVault();
   const [searchParams] = useSearchParams();
-  const initialParam = searchParams.get('id') || '#CERT-2026-001';
+  const initialParam = searchParams.get('id') || '';
 
   const [query, setQuery] = useState(initialParam);
-  const [result, setResult] = useState<Certificate | null>(() => {
-    const normalized = normalizeId(initialParam);
-    return certificates.find((c) => normalizeId(c.id) === normalized) ?? null;
-  });
-  const [errorMsg, setErrorMsg] = useState<string | null>(() => {
-    const normalized = normalizeId(initialParam);
-    if (!normalized) return null;
-    return certificates.some((c) => normalizeId(c.id) === normalized)
-      ? null
-      : `No certificate found for "${normalized}" in the CredVault registry.`;
-  });
+  const [result, setResult] = useState<VerifyCertificateResult | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  function runVerify(rawId: string) {
-    const normalized = normalizeId(rawId);
-    if (!normalized) {
+  const runVerify = useCallback(async (rawId: string) => {
+    const trimmed = rawId.trim();
+    if (!trimmed) {
       setResult(null);
       setErrorMsg('Please enter a Certificate ID to verify.');
       return;
     }
 
-    const match = certificates.find((c) => normalizeId(c.id) === normalized) ?? null;
-    if (!match) {
-      setResult(null);
-      setErrorMsg(`No certificate found for "${normalized}" in the CredVault registry.`);
-      return;
-    }
-
+    setLoading(true);
     setErrorMsg(null);
-    setResult(match);
-  }
+    try {
+      const record = await credVaultService.verifyCertificate(trimmed);
+      setResult(record);
+    } catch (err) {
+      setResult(null);
+      if (err instanceof ApiError) {
+        setErrorMsg(err.message);
+      } else {
+        setErrorMsg('Unable to verify that certificate right now.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     const paramId = searchParams.get('id');
     if (paramId) {
       setQuery(paramId);
-      runVerify(paramId);
+      void runVerify(paramId);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
+  }, [searchParams, runVerify]);
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    runVerify(query);
+    void runVerify(query);
   }
 
   return (
@@ -77,7 +65,7 @@ export function VerifyCertificatePage() {
           </p>
         </div>
 
-        <article className="rounded-[12px] border border-outline-variant/60 bg-surface-container-lowest p-6 sm:p-8 shadow-[0_4px_20px_-2px_rgba(29,27,26,0.06)] flex flex-col gap-6">
+        <article className="rounded-[12px] border border-outline-variant/60 bg-surface-container-lowest p-6 sm:p-8 shadow-[0_4px_20px_-2px_rgba(29,27,26,0.06)] flex flex-col gap-5">
           <form onSubmit={handleSubmit} noValidate className="flex flex-col sm:flex-row items-stretch sm:items-end gap-4">
             <label className="flex-1 flex flex-col gap-1.5">
               <span className="font-label text-[13px] leading-[18px] tracking-[0.15px] font-semibold text-on-surface">
@@ -92,7 +80,7 @@ export function VerifyCertificatePage() {
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="e.g., #CERT-2026-001"
+                  placeholder="e.g., CERT-2026-001"
                   className="w-full rounded-[8px] border border-outline-variant bg-surface-container-lowest pl-10 pr-4 py-2.5 font-mono text-[14px] text-on-surface placeholder:text-on-surface-variant/60 focus:border-secondary focus:outline-none focus:ring-2 focus:ring-secondary/20 transition-colors"
                 />
               </div>
@@ -100,38 +88,29 @@ export function VerifyCertificatePage() {
 
             <button
               type="submit"
-              className="inline-flex items-center justify-center rounded-full bg-secondary px-8 py-2.5 font-label text-[15px] leading-[20px] font-semibold text-on-secondary transition-colors duration-120 hover:bg-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2"
+              disabled={loading}
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-secondary px-8 py-2.5 font-label text-[15px] leading-[20px] font-semibold text-on-secondary transition-colors duration-120 hover:bg-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2 disabled:opacity-60"
             >
-              Verify
+              {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              <span>{loading ? 'Verifying...' : 'Verify'}</span>
             </button>
           </form>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-body text-[13px] text-on-surface-variant">Sample IDs:</span>
-            {SAMPLE_CERT_IDS.map((id) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => {
-                  setQuery(id);
-                  runVerify(id);
-                }}
-                className="rounded-full bg-surface-container-low px-3 py-1 font-mono text-[12px] text-on-surface hover:bg-surface-container transition-colors"
-              >
-                {id}
-              </button>
-            ))}
-          </div>
+          <p className="font-body text-[13px] text-on-surface-variant">
+            Format: <span className="font-mono text-[12px] text-on-surface">CERT-2026-001</span> (issued when an admin approves an application).
+          </p>
         </article>
 
-        {result && (
+        {result && !loading && (
           <article className="animate-surface-enter rounded-[12px] border border-outline-variant/60 bg-surface-container-lowest p-6 sm:p-8 shadow-[0_4px_20px_-2px_rgba(29,27,26,0.06)] flex flex-col gap-6">
             <header className="flex items-center justify-between gap-4 border-b border-outline-variant/60 pb-4">
               <div className="flex flex-col gap-1">
                 <span className="font-label text-[12px] font-semibold text-on-surface-variant">
                   Verified Credential
                 </span>
-                <h2 className="font-mono text-[14px] font-bold text-on-surface">{result.id}</h2>
+                <h2 className="font-mono text-[14px] font-bold text-on-surface">
+                  {result.certificateId}
+                </h2>
               </div>
               <StatusBadge status={result.status} />
             </header>
@@ -173,7 +152,7 @@ export function VerifyCertificatePage() {
           </article>
         )}
 
-        {errorMsg && (
+        {errorMsg && !loading && (
           <article
             role="alert"
             className="animate-surface-enter rounded-[12px] border border-error bg-error-container/40 p-6 flex items-start gap-3"

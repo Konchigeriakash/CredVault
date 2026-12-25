@@ -1,34 +1,55 @@
 # CredVault
 
-Frontend for CredVault, a certificate issuing and verification web app built with React, TypeScript, Vite, and Tailwind CSS.
+Full-stack certificate issuing and verification platform built with React, TypeScript, Vite, Tailwind CSS, Node.js, and SQLite.
 
-Citizens can request a certificate, track an application using its ID, and verify issued certificates. Admins can sign in to approve/reject requests and revoke certificates. No backend is connected yet, so everything runs with dummy data stored in `localStorage`.
+Citizens can submit certificate requests, track applications by Application ID, and verify issued certificates publicly. Admins can sign in to view applications, approve or reject requests, and revoke issued certificates. All data comes from the SQLite database through the backend REST API (`backend/`).
 
 ## Running locally
+
+Start the backend API first (runs on `http://localhost:5000`):
+
+```bash
+cd backend
+npm start
+```
+
+In a second terminal, start the frontend dev server (Vite proxies `/api` requests to port `5000`):
 
 ```bash
 npm install
 npm run dev
 ```
 
-To build for production:
+To run backend tests or build the frontend:
 
 ```bash
+npm run test:backend
 npm run build
-npm run preview
 ```
 
-## Demo login and sample IDs
+## Admin login and seeded records
 
 Admin login (`/admin/login`):
 - Username: `admin`
 - Password: `admin`
 
-Sample IDs you can try:
-- Applications (`/track`): `#APP-0001` (Pending), `#APP-0002` (Approved), `#APP-0003` (Rejected), `#APP-0004` (Pending)
-- Certificates (`/verify`): `#CERT-2026-001` (Valid), `#CERT-2026-002` (Revoked), `#CERT-2026-003` (Valid)
+Seeded SQLite rows created on first backend boot (set `SEED_SAMPLE_DATA=false` to skip):
+- Applications: `APP-0001` (Approved), `APP-0002` (Approved), `APP-0003` (Rejected), `APP-0004` (Pending)
+- Certificates: `CERT-2026-001` (Valid), `CERT-2026-002` (Revoked)
 
-Submitting a new request adds it to `localStorage` so it shows up on both `/track` and `/admin/applications`. Issuing an application automatically creates a valid certificate under `/admin/certificates`. There's a **Reset Demo Data** button in the admin footer if you want to restore the seed data.
+## API integration
+
+- `POST /api/applications` - submit a certificate request from `/request`
+- `GET /api/applications/track/:applicationId` - track status on `/track`
+- `GET /api/certificates/verify/:certificateId` - verify a certificate on `/verify`
+- `POST /api/admin/login` - authenticate admin and store Bearer token in `sessionStorage`
+- `GET /api/admin/applications` - list all applications on `/admin/applications`
+- `PATCH /api/admin/applications/:applicationId/approve` - approve and issue a certificate
+- `PATCH /api/admin/applications/:applicationId/reject` - reject an application with optional reason
+- `GET /api/admin/certificates` - list issued certificates on `/admin/certificates`
+- `GET /api/admin/certificates/:certificateId/revoke` - revoke a certificate without changing its application
+
+See [`backend/README.md`](./backend/README.md) for backend details and environment variables.
 
 ## Screenshots
 
@@ -52,17 +73,3 @@ Submitting a new request adds it to `localStorage` so it shows up on both `/trac
 
 ### Admin Certificates (`/admin/certificates`)
 ![Admin Certificates](./screenshots/07-admin-certificates.png)
-
-## Notes
-
-All read/write logic lives in `src/services/credVaultService.ts`, so hooking up a real API later only requires updating the methods there.
-
-## Backend
-
-The Node.js + SQLite backend API lives in [`backend/`](./backend). See [`backend/README.md`](./backend/README.md) for setup, schema, and endpoints.
-
-```bash
-cd backend
-npm start
-npm test
-```

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { LogOut, RotateCcw, ShieldCheck } from 'lucide-react';
+import { LogOut, ShieldCheck } from 'lucide-react';
 import { useCredVault } from '../context/CredVaultContext';
 
 const ADMIN_NAV = [
@@ -9,7 +9,7 @@ const ADMIN_NAV = [
 ] as const;
 
 export function AdminLayout({ children }: { children: ReactNode }) {
-  const { logoutAdmin, resetDemoData } = useCredVault();
+  const { logoutAdmin } = useCredVault();
   const navigate = useNavigate();
 
   function handleSignOut() {
@@ -73,22 +73,12 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           <p className="font-body text-[13px] leading-[18px] text-on-surface-variant">
             CredVault Administration Portal
           </p>
-          <div className="flex items-center gap-6">
-            <button
-              type="button"
-              onClick={resetDemoData}
-              className="inline-flex items-center gap-1.5 font-label text-[12px] leading-[16px] font-semibold text-on-surface-variant hover:text-primary transition-colors"
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Reset Demo Data</span>
-            </button>
-            <Link
-              to="/"
-              className="font-label text-[12px] leading-[16px] font-semibold text-on-surface-variant hover:text-primary transition-colors"
-            >
-              Citizen Portal
-            </Link>
-          </div>
+          <Link
+            to="/"
+            className="font-label text-[12px] leading-[16px] font-semibold text-on-surface-variant hover:text-primary transition-colors"
+          >
+            Citizen Portal
+          </Link>
         </div>
       </footer>
     </div>

@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:backend": "node backend/src/server.js",
+    "test:backend": "node backend/test.js",
     "build": "tsc -b && vite build",
     "preview": "vite preview"
   },

@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, ChevronDown } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ChevronDown, Loader2 } from 'lucide-react';
 import { CitizenLayout } from '../components/CitizenLayout';
-import { useCredVault } from '../context/CredVaultContext';
 import { INDIAN_STATES, INDIAN_UNION_TERRITORIES } from '../data/indianStates';
-import type { Application, Gender } from '../types';
+import { ApiError, credVaultService } from '../services/credVaultService';
+import type { CreateApplicationResult, Gender } from '../types';
 
 interface FormErrors {
   name?: string;
@@ -17,24 +17,28 @@ interface FormErrors {
 const GENDERS: readonly Gender[] = ['Male', 'Female', 'Other'];
 
 export function RequestCertificatePage() {
-  const { submitApplication } = useCredVault();
-
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [gender, setGender] = useState<Gender | ''>('');
   const [city, setCity] = useState('');
   const [state, setState] = useState('');
   const [errors, setErrors] = useState<FormErrors>({});
-  const [submittedApp, setSubmittedApp] = useState<Application | null>(null);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState<{
+    result: CreateApplicationResult;
+    applicantName: string;
+    location: string;
+  } | null>(null);
 
   function validate(): FormErrors {
     const next: FormErrors = {};
     if (!name.trim()) next.name = 'Name is required.';
 
-    const trimmedPhone = phone.trim();
+    const trimmedPhone = phone.trim().replace(/[\s-]/g, '');
     if (!trimmedPhone) {
       next.phone = 'Phone number is required.';
-    } else if (!/^\d{10}$/.test(trimmedPhone.replace(/[\s-]/g, ''))) {
+    } else if (!/^\d{10}$/.test(trimmedPhone)) {
       next.phone = 'Enter a valid 10-digit phone number.';
     }
 
@@ -44,20 +48,39 @@ export function RequestCertificatePage() {
     return next;
   }
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    setApiError(null);
+
     const validationErrors = validate();
     setErrors(validationErrors);
     if (Object.keys(validationErrors).length > 0 || !gender) return;
 
-    const created = submitApplication({
-      name,
-      phone: phone.replace(/[\s-]/g, ''),
-      gender,
-      city,
-      state,
-    });
-    setSubmittedApp(created);
+    setSubmitting(true);
+    try {
+      const cleanedPhone = phone.trim().replace(/[\s-]/g, '');
+      const result = await credVaultService.createApplication({
+        name: name.trim(),
+        phone: cleanedPhone,
+        gender,
+        city: city.trim(),
+        state: state.trim(),
+      });
+      setSubmitted({
+        result,
+        applicantName: name.trim(),
+        location: `${city.trim()}, ${state.trim()}`,
+      });
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.fieldErrors) setErrors(err.fieldErrors as FormErrors);
+        setApiError(err.message);
+      } else {
+        setApiError('Something went wrong while submitting your request.');
+      }
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   function handleReset() {
@@ -67,7 +90,8 @@ export function RequestCertificatePage() {
     setCity('');
     setState('');
     setErrors({});
-    setSubmittedApp(null);
+    setApiError(null);
+    setSubmitted(null);
   }
 
   return (
@@ -82,7 +106,7 @@ export function RequestCertificatePage() {
           </p>
         </div>
 
-        {submittedApp ? (
+        {submitted ? (
           <article
             role="status"
             className="animate-surface-enter rounded-[12px] border border-success bg-surface-container-lowest p-6 sm:p-8 shadow-[0_4px_20px_-2px_rgba(29,27,26,0.06)] flex flex-col gap-5"
@@ -96,7 +120,7 @@ export function RequestCertificatePage() {
                   Application submitted successfully!
                 </h2>
                 <p className="font-mono text-[15px] leading-[22px] font-bold text-primary">
-                  Application ID: {submittedApp.id}
+                  Application ID: {submitted.result.applicationId}
                 </p>
                 <p className="font-body text-[13px] leading-[18px] text-on-surface-variant">
                   Save this Application ID to check your review status on the Track Application page.
@@ -104,30 +128,24 @@ export function RequestCertificatePage() {
               </div>
             </div>
 
-            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-[8px] bg-surface-container-low p-4">
+            <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-[8px] bg-surface-container-low p-4">
               <div>
                 <dt className="font-label text-[12px] font-semibold text-on-surface-variant">Applicant</dt>
-                <dd className="font-body text-[14px] text-on-surface">{submittedApp.name}</dd>
-              </div>
-              <div>
-                <dt className="font-label text-[12px] font-semibold text-on-surface-variant">Submission Date</dt>
-                <dd className="font-mono text-[13px] tabular-nums text-on-surface">{submittedApp.submissionDate}</dd>
+                <dd className="font-body text-[14px] text-on-surface">{submitted.applicantName}</dd>
               </div>
               <div>
                 <dt className="font-label text-[12px] font-semibold text-on-surface-variant">Location</dt>
-                <dd className="font-body text-[14px] text-on-surface">
-                  {submittedApp.city}, {submittedApp.state}
-                </dd>
+                <dd className="font-body text-[14px] text-on-surface">{submitted.location}</dd>
               </div>
               <div>
                 <dt className="font-label text-[12px] font-semibold text-on-surface-variant">Status</dt>
-                <dd className="font-body text-[14px] font-semibold text-warning">{submittedApp.status}</dd>
+                <dd className="font-body text-[14px] font-semibold text-warning">{submitted.result.status}</dd>
               </div>
             </dl>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
-                to={`/track?id=${encodeURIComponent(submittedApp.id)}`}
+                to={`/track?id=${encodeURIComponent(submitted.result.applicationId)}`}
                 className="inline-flex items-center justify-center rounded-full bg-primary px-6 py-2.5 font-label text-[14px] font-semibold text-on-primary transition-colors duration-120 hover:bg-primary-container"
               >
                 Track Application
@@ -144,6 +162,18 @@ export function RequestCertificatePage() {
         ) : (
           <article className="rounded-[12px] border border-outline-variant/60 bg-surface-container-lowest p-6 sm:p-8 shadow-[0_4px_20px_-2px_rgba(29,27,26,0.06)]">
             <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
+              {apiError && (
+                <div
+                  role="alert"
+                  className="animate-surface-enter rounded-[8px] border border-error bg-error-container/40 px-4 py-3 flex items-start gap-2.5"
+                >
+                  <AlertCircle className="h-[18px] w-[18px] text-error shrink-0 mt-0.5" aria-hidden="true" />
+                  <span className="font-body text-[13px] leading-[18px] text-on-error-container">
+                    {apiError}
+                  </span>
+                </div>
+              )}
+
               <label className="flex flex-col gap-1.5">
                 <span className="font-label text-[13px] leading-[18px] tracking-[0.15px] font-semibold text-on-surface">
                   Name
@@ -328,9 +358,11 @@ export function RequestCertificatePage() {
                 </Link>
                 <button
                   type="submit"
-                  className="inline-flex items-center justify-center rounded-full bg-primary px-8 py-3 font-label text-[15px] leading-[20px] font-semibold text-on-primary transition-colors duration-120 hover:bg-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                  disabled={submitting}
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-8 py-3 font-label text-[15px] leading-[20px] font-semibold text-on-primary transition-colors duration-120 hover:bg-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-60"
                 >
-                  Submit
+                  {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                  <span>{submitting ? 'Submitting...' : 'Submit'}</span>
                 </button>
               </div>
             </form>

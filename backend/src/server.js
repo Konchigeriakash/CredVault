@@ -199,7 +199,7 @@ function createServer(db) {
       if (method === 'GET' && pathname === '/api/admin/applications') {
         if (!requireAdmin(req, res)) return;
         const applications = db.listApplications();
-        sendJson(res, 200, { applications });
+        sendJson(res, 200, { success: true, applications });
         return;
       }
 
@@ -272,7 +272,7 @@ function createServer(db) {
       if (method === 'GET' && pathname === '/api/admin/certificates') {
         if (!requireAdmin(req, res)) return;
         const certificates = db.listCertificates();
-        sendJson(res, 200, { certificates });
+        sendJson(res, 200, { success: true, certificates });
         return;
       }
 

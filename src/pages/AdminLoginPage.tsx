@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, ShieldCheck } from 'lucide-react';
+import { AlertCircle, Loader2, ShieldCheck } from 'lucide-react';
 import { useCredVault } from '../context/CredVaultContext';
+import { ApiError } from '../services/credVaultService';
 
 export function AdminLoginPage() {
-  const { adminUser, loginAdmin } = useCredVault();
+  const { isAuthenticated, loginAdmin } = useCredVault();
   const navigate = useNavigate();
   const location = useLocation();
   const fromPath =
@@ -13,26 +14,33 @@ export function AdminLoginPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  if (adminUser) {
+  if (isAuthenticated) {
     return <Navigate to={fromPath} replace />;
   }
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (!username.trim() || !password) {
       setError('Please enter both username and password.');
       return;
     }
 
-    const ok = loginAdmin(username, password);
-    if (!ok) {
-      setError('Invalid username or password. Use "admin" and "admin".');
-      return;
-    }
-
+    setSubmitting(true);
     setError(null);
-    navigate(fromPath, { replace: true });
+    try {
+      await loginAdmin(username.trim(), password);
+      navigate(fromPath, { replace: true });
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setError(err.message);
+      } else {
+        setError('Unable to sign in right now.');
+      }
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -119,15 +127,17 @@ export function AdminLoginPage() {
 
             <button
               type="submit"
-              className="mt-1 inline-flex w-full items-center justify-center rounded-full bg-primary px-6 py-3 font-label text-[15px] leading-[20px] font-semibold text-on-primary transition-colors duration-120 hover:bg-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+              disabled={submitting}
+              className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 font-label text-[15px] leading-[20px] font-semibold text-on-primary transition-colors duration-120 hover:bg-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-60"
             >
-              Sign In
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              <span>{submitting ? 'Signing In...' : 'Sign In'}</span>
             </button>
           </form>
 
           <div className="rounded-[8px] bg-surface-container-low px-4 py-3 flex items-center justify-between gap-2">
             <span className="font-body text-[13px] text-on-surface-variant">
-              Demo credentials
+              Seeded admin
             </span>
             <span className="font-mono text-[12px] text-on-surface">
               admin / admin

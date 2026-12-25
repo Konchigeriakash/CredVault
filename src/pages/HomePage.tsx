@@ -1,15 +1,32 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BadgeCheck, FileText, SearchCheck } from 'lucide-react';
+import { BadgeCheck, FileText, Loader2, SearchCheck } from 'lucide-react';
 import { CitizenLayout } from '../components/CitizenLayout';
 import { StatusBadge } from '../components/StatusBadge';
-import { useCredVault } from '../context/CredVaultContext';
+import { credVaultService } from '../services/credVaultService';
+import type { VerifyCertificateResult } from '../types';
 
 export function HomePage() {
-  const { certificates } = useCredVault();
-  const featuredCert =
-    certificates.find((c) => c.id === '#CERT-2026-001') ??
-    certificates.find((c) => c.status === 'Valid') ??
-    certificates[0];
+  const [featuredCert, setFeaturedCert] = useState<VerifyCertificateResult | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    credVaultService
+      .verifyCertificate('CERT-2026-001')
+      .then((cert) => {
+        if (active) setFeaturedCert(cert);
+      })
+      .catch(() => {
+        if (active) setFeaturedCert(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <CitizenLayout>
@@ -62,70 +79,90 @@ export function HomePage() {
             </div>
           </section>
 
-          {featuredCert && (
-            <aside className="lg:col-span-5">
-              <article className="rounded-[12px] border border-outline-variant/60 bg-surface-container-lowest p-6 shadow-[0_4px_20px_-2px_rgba(29,27,26,0.06)] flex flex-col gap-6">
-                <header className="flex items-start justify-between gap-4 border-b border-outline-variant/60 pb-4">
-                  <div className="flex flex-col gap-1">
-                    <span className="font-label text-[12px] leading-[16px] tracking-[0.2px] font-semibold text-on-surface-variant">
-                      Public Registry Record
-                    </span>
-                    <h2 className="font-mono text-[14px] leading-[20px] font-bold tabular-nums text-on-surface">
-                      {featuredCert.id}
-                    </h2>
-                  </div>
-                  <StatusBadge status={featuredCert.status} showIcon />
-                </header>
-
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-5">
-                  <div className="flex flex-col gap-1">
-                    <dt className="font-label text-[12px] leading-[16px] font-semibold text-on-surface-variant">
-                      Holder Name
-                    </dt>
-                    <dd className="font-body text-[15px] leading-[22px] text-on-surface">
-                      {featuredCert.name}
-                    </dd>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <dt className="font-label text-[12px] leading-[16px] font-semibold text-on-surface-variant">
-                      Issued On
-                    </dt>
-                    <dd className="font-mono text-[14px] leading-[20px] tabular-nums text-on-surface">
-                      {featuredCert.issuedOn}
-                    </dd>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <dt className="font-label text-[12px] leading-[16px] font-semibold text-on-surface-variant">
-                      Location
-                    </dt>
-                    <dd className="font-body text-[15px] leading-[22px] text-on-surface">
-                      {featuredCert.city}, {featuredCert.state}
-                    </dd>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <dt className="font-label text-[12px] leading-[16px] font-semibold text-on-surface-variant">
-                      Phone
-                    </dt>
-                    <dd className="font-mono text-[14px] leading-[20px] tabular-nums text-on-surface">
-                      {featuredCert.phone}
-                    </dd>
-                  </div>
-                </dl>
-
-                <div className="rounded-[8px] bg-surface-container-low px-4 py-3 flex items-center justify-between gap-3">
-                  <span className="font-body text-[13px] leading-[18px] text-on-surface-variant">
-                    Instant public verification enabled
-                  </span>
-                  <Link
-                    to={`/verify?id=${encodeURIComponent(featuredCert.id)}`}
-                    className="font-label text-[12px] leading-[16px] font-semibold text-secondary hover:underline whitespace-nowrap"
-                  >
-                    Check an ID
-                  </Link>
+          <aside className="lg:col-span-5">
+            <article className="rounded-[12px] border border-outline-variant/60 bg-surface-container-lowest p-6 shadow-[0_4px_20px_-2px_rgba(29,27,26,0.06)] flex flex-col gap-6">
+              {loading ? (
+                <div className="flex items-center gap-2.5 py-10 justify-center text-on-surface-variant">
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <span className="font-body text-[14px]">Loading live registry...</span>
                 </div>
-              </article>
-            </aside>
-          )}
+              ) : featuredCert ? (
+                <>
+                  <header className="flex items-start justify-between gap-4 border-b border-outline-variant/60 pb-4">
+                    <div className="flex flex-col gap-1">
+                      <span className="font-label text-[12px] leading-[16px] tracking-[0.2px] font-semibold text-on-surface-variant">
+                        Public Registry Record
+                      </span>
+                      <h2 className="font-mono text-[14px] leading-[20px] font-bold tabular-nums text-on-surface">
+                        {featuredCert.certificateId}
+                      </h2>
+                    </div>
+                    <StatusBadge status={featuredCert.status} showIcon />
+                  </header>
+
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-5">
+                    <div className="flex flex-col gap-1">
+                      <dt className="font-label text-[12px] leading-[16px] font-semibold text-on-surface-variant">
+                        Holder Name
+                      </dt>
+                      <dd className="font-body text-[15px] leading-[22px] text-on-surface">
+                        {featuredCert.name}
+                      </dd>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <dt className="font-label text-[12px] leading-[16px] font-semibold text-on-surface-variant">
+                        Issued On
+                      </dt>
+                      <dd className="font-mono text-[14px] leading-[20px] tabular-nums text-on-surface">
+                        {featuredCert.issuedOn}
+                      </dd>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <dt className="font-label text-[12px] leading-[16px] font-semibold text-on-surface-variant">
+                        Phone
+                      </dt>
+                      <dd className="font-mono text-[14px] leading-[20px] tabular-nums text-on-surface">
+                        {featuredCert.phone}
+                      </dd>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <dt className="font-label text-[12px] leading-[16px] font-semibold text-on-surface-variant">
+                        Status
+                      </dt>
+                      <dd className="font-body text-[15px] leading-[22px] text-on-surface">
+                        {featuredCert.status}
+                      </dd>
+                    </div>
+                  </dl>
+                </>
+              ) : (
+                <div className="flex flex-col gap-2 py-4">
+                  <span className="font-label text-[12px] font-semibold text-on-surface-variant">
+                    Live Public Registry
+                  </span>
+                  <p className="font-body text-[14px] leading-[20px] text-on-surface-variant">
+                    Verify issued certificates or track submitted applications directly against the CredVault database.
+                  </p>
+                </div>
+              )}
+
+              <div className="rounded-[8px] bg-surface-container-low px-4 py-3 flex items-center justify-between gap-3">
+                <span className="font-body text-[13px] leading-[18px] text-on-surface-variant">
+                  Instant public verification enabled
+                </span>
+                <Link
+                  to={
+                    featuredCert
+                      ? `/verify?id=${encodeURIComponent(featuredCert.certificateId)}`
+                      : '/verify'
+                  }
+                  className="font-label text-[12px] leading-[16px] font-semibold text-secondary hover:underline whitespace-nowrap"
+                >
+                  Check an ID
+                </Link>
+              </div>
+            </article>
+          </aside>
         </div>
       </div>
     </CitizenLayout>

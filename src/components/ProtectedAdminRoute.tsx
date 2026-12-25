@@ -3,10 +3,10 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { useCredVault } from '../context/CredVaultContext';
 
 export function ProtectedAdminRoute({ children }: { children: ReactNode }) {
-  const { adminUser } = useCredVault();
+  const { isAuthenticated } = useCredVault();
   const location = useLocation();
 
-  if (!adminUser) {
+  if (!isAuthenticated) {
     return (
       <Navigate
         to="/admin/login"
